@@ -1,14 +1,25 @@
 # Updaten
 
+Doe dit pas als Bitcoin Core klaar is met syncen. Dit commando moet `false` printen:
+
+```bash
+bitcoin-cli getblockchaininfo | grep initialblockdownload
+```
+
 ## Backups maken
 
-Backup eerst voor de zekerheid je channels via Ride The Lightning, Thunderhub of LNCLI. Dit is sowieso een goede gewoonte om regelmatig te doen en niet alleen bij updates.
+Backup je channels terwijl LND nog unlocked is. Na het stoppen kan `lncli` de backup niet meer exporteren.
+
+```bash
+lncli exportchanbackup --all --output_file ~/channel-all-$(date +%F).bak
+cp ~/.lnd/data/chain/bitcoin/mainnet/channel.backup ~/channel.backup-$(date +%F)
+```
 
 ### RTL
 
-Als je [RTL](/lightning-extensions/ride-the-lightning) hebt draaien kun je gemakkelijk een backup maken.
+Als je [RTL](/lightning-extensions/ride-the-lightning) hebt draaien kun je ook vanuit het dashboard een backup maken.
 
-* Ga naar je RTL dashboard op bijvoorbeeld `192.168.1.6:3000`. 
+* Ga naar je RTL dashboard op bijvoorbeeld `192.168.1.6:3000`.
 * Kies voor "Backups" onder "Lightning"
 * Klik op "Backup All"
 
@@ -16,47 +27,39 @@ Nu staat er in `/home/ubuntu/RTL/backup/node-1/` een bestand dat `channel-all.ba
 
 ## Stop services
 
-Stop de services die afhankelijk zijn van LND zoals Ride The Lightning of Thunderhub en LND zelf.
+Stop de services die afhankelijk zijn van LND, en daarna LND zelf. Sla een naam over die je niet draait.
 
 ```bash
+sudo systemctl stop rtl
+sudo systemctl stop thunderhub
+sudo systemctl stop litd
 sudo systemctl stop lnd
 ```
 
 ## Source code ophalen en compileren
 
-Ga de LND map in.
+LND v0.22 heeft Go 1.27.5 of nieuwer nodig. Is `go version` ouder, update Go dan eerst. Zie [Golang](/raspberry-pi/common-dependencies#golang).
+
+Ga de LND map in, haal de tags op en toon de laatste release die geen `rc` is.
 
 ```bash
 cd ~/lnd
+git fetch --all --tags
+git tag -l "v*" | grep -v rc | sort -V | tail -1
 ```
 
-Update de repository met de laatste wijzigingen via Git.
+Check die tag uit. Op moment van schrijven is de output `v0.22.0-beta`. Het achtervoegsel `-beta` is hoe LND zijn gewone releases noemt.
 
 ```bash
-git fetch --all
-```
-
-Toon de laatste versie/tag/release.
-
-```bash
-git describe --tags `git rev-list --tags --max-count=1`
-```
-
-Haal de wijzigingen op van de laatste versie.
-
-```bash
-git checkout -f <OUTPUT VAN DE VORIGE STAP> #voorbeeld: v0.17.0-beta
-```
-
-Installeer nu de software.
-
-```bash
+git checkout -f v0.22.0-beta
 make install tags="autopilotrpc signrpc walletrpc chainrpc invoicesrpc routerrpc watchtowerrpc monitoring peersrpc"
 ```
 
+In v0.22 zit de routerrpc-code er standaard in, dus die ene tag doet niks. Hem laten staan mag. De andere tags zijn de tags die deze gids gebruikt voor RTL, Thunderhub en Lightning Terminal.
+
 ## Start de services
 
-Start de service `lnd` en monitor de voortgang van het opstarten. Wees geduldig dit kan even duren.
+Start `lnd` en volg de log. Wees geduldig, dit kan even duren.
 
 ```bash
 sudo systemctl start lnd
@@ -64,21 +67,22 @@ sudo systemctl start lnd
 sudo journalctl -f -u lnd
 ```
 
-Zodra je in de output voorbij ziet komen dat je de wallet kunt unlocken, start je een tweede terminal venster.
+Zodra je in de output voorbij ziet komen dat je de wallet kunt unlocken, open je een tweede terminal. De passphrase is je walletwachtwoord, niet de 24 woorden.
 
 ```bash
 lncli unlock
 ```
 
-Vul nu je passphrase in van je wallet. Nu zie je in het andere venster de GossipSyncer wat betekent dat LND weer in de lucht is.
-
-Check de huidige versie van LND.
+In het andere venster betekent GossipSyncer dat LND weer in de lucht is.
 
 ```bash
 lncli --version
 ```
 
-De output zal lijken op `lncli version 0.17.0-beta commit=v0.17.0-beta`
+De output zal lijken op `lncli version 0.22.0-beta commit=v0.22.0-beta`.
 
-LND is nu bijgewerkt! Start nu de andere services die afhankelijk zijn van LND zoals RTL of Thunderhub.
+Weigert LND te starten en noemt de log de alias, haal dan emoji, newlines of andere rare tekens uit `alias=` in `~/.lnd/lnd.conf` en start `lnd` opnieuw.
 
+Bestaande channels blijven werken. Channels die je vanaf deze versie opent gebruiken anchor commitments.
+
+Start RTL, Thunderhub of Lightning Terminal weer nadat je geunlockt hebt.

@@ -6,80 +6,75 @@ import Callout from "nextra-theme-docs/callout";
 	Tijd: 1.5 uur
 </Callout>
 
-Zorg voordat je van start gaat dat je Pi up-to-date is met `sudo apt update` en `sudo apt upgrade -y`.
-
 Ga naar de applicatie directory.
 
 ```bash
 cd ~/bitcoin
 ```
 
-Update de repository met de laatste wijzigingen via Git.
+Installeer de pakketten die deze build nodig heeft als ze er nog niet staan. Bitcoin Core 32 heeft GCC 12.1 of nieuwer nodig. Check met `gcc --version`. Is die ouder:
 
 ```bash
-git fetch --all
+sudo apt update
+sudo apt install build-essential cmake python3 pkgconf libboost-dev libsqlite3-dev libzmq3-dev g++-12 -y
+export CC=gcc-12 CXX=g++-12
 ```
 
-Toon de laatste versie/tag/release.
+Is GCC al nieuw genoeg, dan kun je `g++-12` en de twee exports overslaan. Heb je ze wel nodig, laat ze dan in dezelfde shell staan als de build.
+
+Haal de tags op en toon de laatste release. Tags met `rc` in de naam worden overgeslagen, zodat je niet per ongeluk een release candidate uitcheckt.
 
 ```bash
-git describe --tags `git rev-list --tags --max-count=1`
+git fetch --all --tags
+git tag -l "v*" | grep -v rc | sort -V | tail -1
 ```
 
-Haal de wijzigingen op van de laatste versie.
+Check die tag uit. Op moment van schrijven is de output `v32.1`.
 
 ```bash
-git checkout -f <OUTPUT VAN DE VORIGE STAP> #voorbeeld: v28.0
+git checkout -f v32.1
 ```
 
-Het kan zijn dat je errors tegenkomt tijdens het `make` proces. Vandaar dat we beginnen met het opruimen.
+Ruim oude buildbestanden in `~/bitcoin` op. Dit raakt de blockchain in `~/.bitcoin` niet. Je hebt het één keer nodig als je van `./autogen.sh` af komt. Bij een latere update haalt het alleen bouwrommel weg.
 
 ```bash
-make clean
-
-./autogen.sh
-
-./configure --without-gui --disable-maintainer-mode --disable-dependency-tracking --disable-tests --disable-gui-tests --disable-bench
+git clean -xfd
 ```
 
-Build bitcoin core opnieuw op basis van de zojuist uitgecheckte versie van de broncode. Door de toevoeging van `-j $(nproc)` worden alle cores gebruikt van de CPU en zou de build sneller verlopen dan zonder deze toevoeging.
+Configureer en build. De wallet blijft aan, ZMQ blijft aan omdat LND dat nodig heeft, en IPC en de tests blijven uit. In de samenvatting die CMake print, moet ZeroMQ op ON staan.
 
 ```bash
-make -j $(nproc)
+cmake -B build -DWITH_ZMQ=ON -DENABLE_IPC=OFF -DBUILD_TESTS=OFF -DBUILD_GUI=OFF
+cmake --build build -j $(nproc)
 ```
 
-De build zal met ongeveer een uur klaar zijn. Mooi moment voor een biertje of kopje koffie!
+De build is met ongeveer een uur klaar. Mooi moment voor een biertje of kopje koffie! Raakt de Pi door zijn geheugen heen, build dan opnieuw met `-j 2`.
 
-Stop services die afhankelijk zijn van Bitcoin Core, zoals btc-rpc-explorer, LND of Electrum. Je weet zelf het best welke je hebt draaien. Uit ervaring blijkt dat het niet uitzetten van de services die van Core afhankelijk zijn, niet echt uitmaakt. De services zullen tijdens de update van Core tijdelijk geen data van ontvangen, waarna het weer door gaat zodra Core weer aan staat.
-
-Stop de bitcoind service.
+Je kunt compileren terwijl Core nog draait. Stop wat ervan afhankelijk is voordat je de nieuwe binaries installeert. Sla een service over die je niet draait. Een naam die niet bestaat geeft een fout van `systemctl` en je gaat gewoon door met de volgende.
 
 ```bash
+sudo systemctl stop rtl
+sudo systemctl stop thunderhub
+sudo systemctl stop litd
+sudo systemctl stop electrs
+sudo systemctl stop lnd
 sudo systemctl stop bitcoind
 ```
 
-Installeer nu de software. Dit duurt maximaal 5 minuten.
+Installeer en start Core. De binaries komen in `/usr/local/bin`.
 
 ```bash
-sudo make install
-```
-
-Start de service bitcoin. De service zal vrij snel gestart zijn maar de blockchain moet mogelijk nog een aantal blocks downloaden, afhankelijk van hoe lang de service gestopt was.
-
-```bash
+sudo cmake --install build
 sudo systemctl start bitcoind
-```
-
-Check de huidige versie van bitcoin core.
-
-```bash
 bitcoin-cli --version
 ```
 
-De output zal lijken op `Bitcoin Core RPC client v28.0` en Core is nu bijgewerkt!
+In de output staat `v32.1`.
 
-Start de andere services die je eventueel hebt uitgezet. Let wel op dat als je LND opstart, dat het unlocken van LND pas kan nadat de blockchain van bitcoin weer gesynchroniseerd is. Controleer met `tail -f -n 200 .bitcoin/debug.log` hoe ver deze is. Services start je op deze manier:
+Core moet soms nog een paar blocks inhalen. Start of unlock LND niet voordat dit `false` print:
 
 ```bash
-sudo systemctl start bitcoind
+bitcoin-cli getblockchaininfo | grep initialblockdownload
 ```
+
+Start daarna de andere services die je stopte, behalve LND. Unlocken staat op de updatepagina van LND, en pas als die regel `false` zegt.

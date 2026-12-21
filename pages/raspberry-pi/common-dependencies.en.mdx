@@ -32,28 +32,34 @@ sudo apt purge golang-go
 
 ### Installing
 
-After the old version is removed we can install the new one. At the time of writing, [v1.23.2](https://golang.org/dl) is the most recent. If there is a new version you want to install (or because a later version of LND requires it), make sure you download an ARM64 version of Go for your Raspberry Pi. For example, if you're running on an Intel NUC, you'll need the amd64 version.
+After the old version is removed we can install the new one. LND v0.22 needs Go 1.27.5 or newer. At the time of writing, [v1.27.5](https://go.dev/dl) is that release. Check which build you need:
 
 ```bash
-wget https://go.dev/dl/go1.23.2.linux-arm64.tar.gz
+uname -m
 ```
 
-```bash
-sudo tar -C /usr/local -xzf go1.23.2.linux-arm64.tar.gz
-```
+`aarch64` is a Raspberry Pi, so you want arm64. `x86_64` is an Intel NUC, so you want amd64. `sha256sum` must print `OK`. If it does not, stop and download the file again.
+
+On a Pi, from your home directory:
 
 ```bash
-rm go1.23.2.linux-arm64.tar.gz
+cd ~
+wget https://go.dev/dl/go1.27.5.linux-arm64.tar.gz
+echo "6646f0fca41f88090aef3ebbf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-arm64.tar.gz" | sha256sum --check
+sudo rm -rf /usr/local/go
+sudo tar -C /usr/local -xzf go1.27.5.linux-arm64.tar.gz
+rm go1.27.5.linux-arm64.tar.gz
 ```
+
+On a NUC, same steps with `go1.27.5.linux-amd64.tar.gz` and this checksum:
+
+```bash
+echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-amd64.tar.gz" | sha256sum --check
+```
+
 ### Updating
 
-Before you can update you need to remove the old version. You do that with this command:
-
-```bash
-sudo rm -rf /usr/local/go
-```
-
-Once you have removed the old version, you can run the three commands [under the previous heading](/raspberry-pi/common-dependencies#installing).
+Run the install steps above again. They already remove `/usr/local/go` before unpacking the new archive. Then open a new SSH session, or run `hash -r`, so the shell does not keep the old `go`.
 
 ### Update References
 
@@ -83,7 +89,7 @@ To make sure everything works log out with "exit" and start a new SSH connection
 go version
 ```
 
-If all goes well you should see `go version go1.23.2 linux/arm64` appear.
+If all goes well you should see `go version go1.27.5 linux/arm64` or `go version go1.27.5 linux/amd64`.
 
 ## NodeJS
 
