@@ -1,0 +1,38 @@
+import Callout from "nextra-theme-docs/callout";
+
+# Balance of Satoshis
+
+<Callout emoji="&#x2139;">
+	Time: 10 minutes
+</Callout>
+
+[Balance of Satoshis](https://github.com/alexbosworth/balanceofsatoshis) (`bos`) is a command line for the LND on this Pi. It reads `~/.lnd` itself: `tls.cert` and the mainnet `admin.macaroon`. There is no separate config file for the node from this guide.
+
+<Callout emoji="&#x2139;">
+	This needs the [NodeJS install](/raspberry-pi/common-dependencies#nodejs). `bos` currently wants Node.js v22.22.2 or newer. Check with `node --version`. If yours is older, run the NodeJS steps on that page again before you continue.
+</Callout>
+
+Unlock LND first with `lncli unlock`.
+
+## Install
+
+```bash
+sudo npm install -g balanceofsatoshis
+bos --version
+```
+
+## Use
+
+```bash
+bos balance
+bos help
+```
+
+`bos help` lists the commands. `bos help rebalance` explains one command. The wallet must be unlocked or `bos` cannot reach LND.
+
+## Update
+
+```bash
+sudo npm install -g balanceofsatoshis
+bos --version
+```
