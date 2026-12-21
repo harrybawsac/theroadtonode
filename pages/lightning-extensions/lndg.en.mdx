@@ -1,0 +1,103 @@
+import Callout from "nextra-theme-docs/callout";
+
+# LNDg
+
+<Callout emoji="&#x2139;">
+	Time: 20 minutes
+</Callout>
+
+[LNDg](https://github.com/cryptosharks131/lndg) is a web page for the LND on this Pi: channel stats, fee suggestions and an auto-rebalancer. It uses the default LND paths from this guide and gRPC on `127.0.0.1:10009`.
+
+Unlock LND with `lncli unlock` before the initialize step.
+
+## Install
+
+```bash
+cd ~
+git clone https://github.com/cryptosharks131/lndg.git
+cd lndg
+sudo apt update && sudo apt install -y virtualenv
+virtualenv -p python3 .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python initialize.py -net mainnet -rpc 127.0.0.1:10009 -wn
+.venv/bin/pip install whitenoise
+```
+
+The login name is `lndg-admin`. The password is in `data/lndg-admin.txt`:
+
+```bash
+cat data/lndg-admin.txt
+```
+
+## Automation
+
+LNDg's own `systemd.sh` only starts the backend controller. The page itself needs a second service, otherwise it stops when you close SSH.
+
+```bash
+sudo nano /etc/systemd/system/lndg-controller.service
+```
+
+```
+[Unit]
+Description=Backend Controller For Lndg
+Requires=lnd.service
+After=lnd.service
+
+[Service]
+Environment=PYTHONUNBUFFERED=1
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/lndg
+ExecStart=/home/ubuntu/lndg/.venv/bin/python /home/ubuntu/lndg/controller.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo nano /etc/systemd/system/lndg-web.service
+```
+
+```
+[Unit]
+Description=LNDg web
+Requires=lnd.service
+After=lnd.service
+
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/lndg
+ExecStart=/home/ubuntu/lndg/.venv/bin/python manage.py runserver 0.0.0.0:8889
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable lndg-controller lndg-web
+sudo systemctl start lndg-controller lndg-web
+```
+
+## Firewall
+
+```bash
+sudo ufw allow 8889 comment "LNDg"
+```
+
+Open `http://<the Pi's IP>:8889`. Do not forward port 8889 on your router.
+
+## Update
+
+```bash
+cd ~/lndg
+git pull
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py migrate
+sudo systemctl restart lndg-controller lndg-web
+```

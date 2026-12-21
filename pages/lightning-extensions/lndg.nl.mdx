@@ -1,0 +1,103 @@
+import Callout from "nextra-theme-docs/callout";
+
+# LNDg
+
+<Callout emoji="&#x2139;">
+	Tijd: 20 minuten
+</Callout>
+
+[LNDg](https://github.com/cryptosharks131/lndg) is een webpagina voor de LND op deze Pi: kanaalstatistieken, feesuggesties en een auto-rebalancer. Hij gebruikt de standaard LND-paden uit deze gids en gRPC op `127.0.0.1:10009`.
+
+Unlock LND met `lncli unlock` vóór de initialize-stap.
+
+## Installeren
+
+```bash
+cd ~
+git clone https://github.com/cryptosharks131/lndg.git
+cd lndg
+sudo apt update && sudo apt install -y virtualenv
+virtualenv -p python3 .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python initialize.py -net mainnet -rpc 127.0.0.1:10009 -wn
+.venv/bin/pip install whitenoise
+```
+
+De loginnaam is `lndg-admin`. Het wachtwoord staat in `data/lndg-admin.txt`:
+
+```bash
+cat data/lndg-admin.txt
+```
+
+## Automatiseren
+
+Het eigen `systemd.sh` van LNDg start alleen de backend-controller. De pagina zelf heeft een tweede service nodig, anders stopt die als je SSH sluit.
+
+```bash
+sudo nano /etc/systemd/system/lndg-controller.service
+```
+
+```
+[Unit]
+Description=Backend Controller For Lndg
+Requires=lnd.service
+After=lnd.service
+
+[Service]
+Environment=PYTHONUNBUFFERED=1
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/lndg
+ExecStart=/home/ubuntu/lndg/.venv/bin/python /home/ubuntu/lndg/controller.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo nano /etc/systemd/system/lndg-web.service
+```
+
+```
+[Unit]
+Description=LNDg web
+Requires=lnd.service
+After=lnd.service
+
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/lndg
+ExecStart=/home/ubuntu/lndg/.venv/bin/python manage.py runserver 0.0.0.0:8889
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable lndg-controller lndg-web
+sudo systemctl start lndg-controller lndg-web
+```
+
+## Firewall
+
+```bash
+sudo ufw allow 8889 comment "LNDg"
+```
+
+Open `http://<het IP-adres van je Pi>:8889`. Stuur poort 8889 niet door op je router.
+
+## Updaten
+
+```bash
+cd ~/lndg
+git pull
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py migrate
+sudo systemctl restart lndg-controller lndg-web
+```
