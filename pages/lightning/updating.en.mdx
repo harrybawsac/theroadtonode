@@ -1,12 +1,23 @@
 # Updating
 
+Do this after Bitcoin Core has finished syncing. This command should print `false`:
+
+```bash
+bitcoin-cli getblockchaininfo | grep initialblockdownload
+```
+
 ## Backing up
 
-First, just to be sure, after stopping your node, back up your channels via Ride The Lightning, Thunderhub or LNCLI. This is a good habit to get into on a regular basis anyway and not just when updates are made.
+Back up your channels while LND is still unlocked. After you stop LND, `lncli` can no longer export the backup.
+
+```bash
+lncli exportchanbackup --all --output_file ~/channel-all-$(date +%F).bak
+cp ~/.lnd/data/chain/bitcoin/mainnet/channel.backup ~/channel.backup-$(date +%F)
+```
 
 ### RTL
-        
-If you have [RTL](/lightning-extensions/ride-the-lightning) running you can easily backup.
+
+If you have [RTL](/lightning-extensions/ride-the-lightning) running you can also backup from the dashboard.
 
 * Go to your RTL dashboard at, say, `192.168.1.6:3000`.
 * Choose "Backups" under "Lightning."
@@ -16,47 +27,39 @@ Now in `/home/ubuntu/RTL/backup/node-1/` there is a file called `channel-all.bak
 
 ## Stop services
 
-Stop the services that depend on LND like Ride The Lightning or Thunderhub and LND itself.
+Stop the services that depend on LND, then LND itself. Skip a name you do not run.
 
 ```bash
+sudo systemctl stop rtl
+sudo systemctl stop thunderhub
+sudo systemctl stop litd
 sudo systemctl stop lnd
 ```
 
 ## Retrieve and compile source code
 
-Enter the LND directory.
+LND v0.22 needs Go 1.27.5 or newer. If `go version` is older, update Go first. See [Golang](/raspberry-pi/common-dependencies#golang).
+
+Enter the LND directory, fetch the tags, and show the latest release that is not an `rc`.
 
 ```bash
 cd ~/lnd
+git fetch --all --tags
+git tag -l "v*" | grep -v rc | sort -V | tail -1
 ```
 
-Update the repository with the latest changes via Git.
+Check out that tag. At the time of writing the output is `v0.22.0-beta`. The `-beta` suffix is how LND names its normal releases.
 
 ```bash
-git fetch --all
-```
-
-Show the latest version/tag/release.
-
-```bash
-git describe --tags `git rev-list --tags --max-count=1`
-```
-
-Retrieve the changes from the latest release.
-
-```bash
-git checkout -f <OUTPUT FROM PREVIOUS STEP> #example: v0.17.0-beta
-```
-
-Now install the software.
-
-```bash
+git checkout -f v0.22.0-beta
 make install tags="autopilotrpc signrpc walletrpc chainrpc invoicesrpc routerrpc watchtowerrpc monitoring peersrpc"
 ```
 
+On v0.22 the routerrpc code is already built in, so that one tag does nothing. Leaving it in the command is fine. The other tags are the ones this guide uses for RTL, Thunderhub and Lightning Terminal.
+
 ## Start the services
 
-Start the service `lnd` and monitor the progress of the startup. Be patient this may take a while.
+Start `lnd` and follow the log. This can take a while.
 
 ```bash
 sudo systemctl start lnd
@@ -64,21 +67,22 @@ sudo systemctl start lnd
 sudo journalctl -f -u lnd
 ```
 
-Once you see in the output past that you can unlock the wallet, start a second terminal window.
+When the log says you can unlock the wallet, open a second terminal. The passphrase is your wallet password, not the 24 words.
 
 ```bash
 lncli unlock
 ```
 
-Now enter your passphrase from your wallet. Now in the other window you will see the GossipSyncer which means that LND is back on the air.
-
-Check the current version of LND.
+In the other window, GossipSyncer means LND is back on the air.
 
 ```bash
 lncli --version
 ```
 
-The output will look like `lncli version 0.17.0-beta commit=v0.17.0-beta`.
+The output will look like `lncli version 0.22.0-beta commit=v0.22.0-beta`.
 
-LND is now updated! Now start the other services that depend on LND such as RTL or Thunderhub.
+If LND will not start and the log complains about the alias, remove emoji, newlines or other odd characters from `alias=` in `~/.lnd/lnd.conf` and start `lnd` again.
 
+Existing channels keep working. Channels you open from this version use anchor commitments.
+
+Start RTL, Thunderhub or Lightning Terminal again after the unlock.

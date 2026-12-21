@@ -3,7 +3,7 @@ import Callout from "nextra-theme-docs/callout";
 # Installation
 
 <Callout emoji="&#x2139;">
-Time: almost one and a half hour \(of which 95% waiting while running the `make` command\)
+Time: almost one and a half hour \(of which 95% waiting while running the build\)
 </Callout>
 
 This part of the guide will take a while, so be prepared. The goal is to compile Bitcoin Core itself. What will you be doing?
@@ -17,7 +17,14 @@ This part of the guide will take a while, so be prepared. The goal is to compile
 Execute the command below to install all required dependencies. Dependencies are software package other software depends on. Bitcoin Core also depends on other software for its compilation.
 
 ```bash
-sudo apt install git automake autoconf autotools-dev build-essential cmake make pkg-config protobuf-compiler libminiupnpc-dev libprotobuf-dev libdb++-dev libzmq3-dev libsqlite3-dev libboost-thread-dev libboost-test-dev libboost-all-dev libevent-dev libtool libssl-dev libboost-system-dev libboost-filesystem-dev -y
+sudo apt install git build-essential cmake python3 pkgconf libboost-dev libsqlite3-dev libzmq3-dev -y
+```
+
+Bitcoin Core 32 needs GCC 12.1 or newer. Check with `gcc --version`. If yours is older, install GCC 12 and keep the exports in the same shell as the build:
+
+```bash
+sudo apt install g++-12 -y
+export CC=gcc-12 CXX=g++-12
 ```
 
 ## Source code
@@ -36,54 +43,36 @@ cd bitcoin
 
 Due to the [git-flow of Bitcoin Core](https://github.com/bitcoin/bitcoin/blob/master/CONTRIBUTING.md#decision-making-process) you could argue that everything inside the `master` branch is correct and functional. The release process of Bitcoin Core cuts off the `master` branch at a certain predefined date. Everything on that branch at that momen, will make it into the release. Everything that is added to the branch afterward, will be included in the new release.
 
-If you'd like to specify a certain release \(which is recommended\), you can execute the command below. At the moment v28.0 is the latest version of Bitcoin Core.
+If you'd like to specify a certain release \(which is recommended\), you can execute the command below. At the moment v32.1 is the latest version of Bitcoin Core.
 
 ```bash
-git checkout v28.0
+git checkout v32.1
 ```
 
 ## Compiling Bitcoin Core
 
-Finish it off by compiling Bitcoin Core.
+Bitcoin Core 32 is built with CMake. `./autogen.sh` and `./configure` are no longer part of the build.
+
+This build keeps the wallet, skips the GUI and the tests, turns ZMQ on and turns IPC off. LND later in this guide expects the ZMQ notifications. In the summary CMake prints when it finishes, ZeroMQ should say ON.
+
+If you are sure you will not use the built-in wallet, add `-DENABLE_WALLET=OFF` to the command below. To add the wallet later, run that command again and rebuild.
 
 ```bash
-./autogen.sh
+cmake -B build -DWITH_ZMQ=ON -DENABLE_IPC=OFF -DBUILD_TESTS=OFF -DBUILD_GUI=OFF
 ```
 
-<Callout emoji="&#x2139;">
-With the command below we configure the installation process of Bitcoin Core. It is possible to run Bitcoin Core without wallet functionality for example, and purely use it as a backend for other wallet software. If you're sure you _**WON'T**_ be using the wallet functionality, then run:
+For the full list of options, run `cmake -B build -LH`.
 
-`./configure --without-gui --disable-wallet`
-
-The above command has an additional flag `--disable-wallet`. If you're not sure whether you need the wallet functionality, run the command below.
-
-Did you configure Bitcoin Core without the wallet functionality but still want to add it, execute all commands starting with the one below and work your way down.
-</Callout>
-
-Do you want to know about any other option in regards to the installation of Bitcoin Core, run `./configure --help`.
+After hitting enter for the following command, you can go do something else. **From experience we can tell this step will take around one and a half hour.** If the Pi runs out of memory and the build stops, run it again with `-j 2` instead of `$(nproc)`.
 
 ```bash
-./configure --without-gui
+cmake --build build -j $(nproc)
 ```
 
-A slightly quicker configuration without dependency tracking, tests and benchmarks:
+Finalize the installation. This puts `bitcoind` in `/usr/local/bin`, which is where the systemd service later in this guide starts it.
 
 ```bash
-./configure --without-gui --disable-maintainer-mode --disable-dependency-tracking --disable-tests --disable-gui-tests --disable-bench
-```
-
-After hitting enter for the following command, you can go do something else. **From experience we can tell this step will take around one and a half hour.**
-
-```bash
-make -j $(nproc)
-```
-
-If you'd like to run some test to check whether everything is alright, run `make check`. This is optional and can take up to fifteen minutes.
-
-Finalize the installation process with the following:
-
-```bash
-sudo make install
+sudo cmake --install build
 ```
 
 That's it for installing Bitcoin Core! You can go back to your home directory with `cd ~`.

@@ -32,29 +32,34 @@ sudo apt purge golang-go
 
 ### Installeren
 
-Nadat de oude versie is verwijderd kunnen we de nieuwe installeren. Op moment van schrijven is [v1.23.2](https://golang.org/dl) het meest recent. Als er een nieuwe versie is die je wil installeren \(of omdat een latere versie van LND dat vereist\), let er dan op dat je een ARM64 versie van Go download voor je Raspberry Pi. Als je bijvoorbeeld op een Intel NUC draait, dan heb je de amd64 versie nodig.
+Nadat de oude versie is verwijderd kunnen we de nieuwe installeren. LND v0.22 heeft Go 1.27.5 of nieuwer nodig. Op moment van schrijven is [v1.27.5](https://go.dev/dl) die release. Kijk eerst welke build je nodig hebt:
 
 ```bash
-wget https://go.dev/dl/go1.23.2.linux-arm64.tar.gz
+uname -m
 ```
 
-```bash
-sudo tar -C /usr/local -xzf go1.23.2.linux-arm64.tar.gz
-```
+`aarch64` is een Raspberry Pi, dan pak je arm64. `x86_64` is een Intel NUC, dan pak je amd64. `sha256sum` moet `OK` printen. Doet hij dat niet, stop dan en download het bestand opnieuw.
+
+Op een Pi, vanuit je home directory:
 
 ```bash
-rm go1.23.2.linux-arm64.tar.gz
+cd ~
+wget https://go.dev/dl/go1.27.5.linux-arm64.tar.gz
+echo "6646f0fca41f88090aef3ebbf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-arm64.tar.gz" | sha256sum --check
+sudo rm -rf /usr/local/go
+sudo tar -C /usr/local -xzf go1.27.5.linux-arm64.tar.gz
+rm go1.27.5.linux-arm64.tar.gz
+```
+
+Op een NUC dezelfde stappen, met `go1.27.5.linux-amd64.tar.gz` en deze checksum:
+
+```bash
+echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-amd64.tar.gz" | sha256sum --check
 ```
 
 ### Updaten
 
-Voordat je kunt updaten dien je de oude versie te verwijderen. Dat doe je met dit commando:
-
-```bash
-sudo rm -rf /usr/local/go
-```
-
-Zodra je de oude versie verwijderd hebt, kun je de drie commando's [onder het vorige kopje](/raspberry-pi/common-dependencies#installeren) uitvoeren.
+Voer de installatiestappen hierboven opnieuw uit. Die halen `/usr/local/go` al weg voordat het nieuwe archief uitgepakt wordt. Open daarna een nieuwe SSH-sessie, of draai `hash -r`, anders houdt de shell de oude `go` vast.
 
 ### Referencies updaten
 
@@ -84,7 +89,7 @@ Om zeker van de te zijn dat alles werkt log je uit met "exit" en start je een ni
 go version
 ```
 
-Als het goed is zie je `go version go1.23.2 linux/arm64` verschijnen.
+Als het goed is zie je `go version go1.27.5 linux/arm64` of `go version go1.27.5 linux/amd64`.
 
 ## NodeJS
 

@@ -9,7 +9,7 @@ import Callout from "nextra-theme-docs/callout";
 [Lighting Network Daemon](https://github.com/lightningnetwork/lnd#lightning-network-daemon) is an implementation of the Lightning Network protocol. It is a second layer on Bitcoin, where bitcoind is the first layer. But if you want to install LND then you probably already knew that.
 
 <Callout emoji="&#x2139;">
-        Note that this section is dependent on the [Golang installation](/raspberry-pi/common-dependecies#golang). You can't proceed if you don't have Golang installed on the Raspberry Pi. And of course you need an installation of Bitcoin Core first.
+        Note that this section is dependent on the [Golang installation](/raspberry-pi/common-dependencies#golang). You can't proceed if you don't have Golang installed on the Raspberry Pi. LND v0.22 needs Go 1.27.5 or newer. And of course you need an installation of Bitcoin Core first.
 </Callout>
 
 Make sure you are in the home directory.
@@ -33,7 +33,7 @@ cd lnd
 Switch to the latest release.
 
 ```bash
-git checkout v0.17.0-beta
+git checkout v0.22.0-beta
 ```
 
 And install LND. The tags are useful to provide in advance if you want to use [Lightning Terminal](/lightning-extensions/lightning-terminal) and other tools later.
