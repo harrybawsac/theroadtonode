@@ -1,0 +1,84 @@
+import Callout from "nextra-theme-docs/callout";
+
+# Alby Hub
+
+<Callout emoji="&#x2139;">
+	Time: 15 minutes
+</Callout>
+
+[Alby Hub](https://github.com/getAlby/hub) is a web interface for your existing LND. Apps connect to Hub. Hub talks to the LND from this guide. It does not open a second Lightning node.
+
+Hub's own default is an internal LDK node. The steps below switch that off and point Hub at `127.0.0.1:10009` before you open the setup page.
+
+LND's REST API already uses port 8080. The systemd service from Alby's install script listens on 8029.
+
+## Install
+
+Check the machine:
+
+```bash
+uname -m
+```
+
+`aarch64` is a Raspberry Pi. `x86_64` is an Intel NUC. Download the matching install script, read it, then run it. The script asks for sudo when it creates the service.
+
+On a Pi:
+
+```bash
+cd ~
+curl -fsSL https://raw.githubusercontent.com/getAlby/hub/master/scripts/linux-aarch64/install.sh -o albyhub-install.sh
+bash albyhub-install.sh --install-dir "$HOME/albyhub" --systemd
+```
+
+On a NUC, same steps with `https://raw.githubusercontent.com/getAlby/hub/master/scripts/linux-x86_64/install.sh`.
+
+The script prints a setup code and a link. Do not open that link yet.
+
+## Point Hub at LND
+
+Stop Hub before the first setup:
+
+```bash
+sudo systemctl stop albyhub
+```
+
+Open the service file:
+
+```bash
+sudo nano /etc/systemd/system/albyhub.service
+```
+
+On the `After=` line, add `lnd.service` so it reads `After=network-online.target lnd.service`. Under `[Service]`, add:
+
+```
+Environment="LN_BACKEND_TYPE=LND"
+Environment="LND_ADDRESS=127.0.0.1:10009"
+Environment="LND_CERT_FILE=/home/ubuntu/.lnd/tls.cert"
+Environment="LND_MACAROON_FILE=/home/ubuntu/.lnd/data/chain/bitcoin/mainnet/admin.macaroon"
+```
+
+Save with `Ctrl + X` and `Y`. Reload and start:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl start albyhub
+```
+
+If you already opened the setup page before these lines were in the service, stop Hub, delete `~/albyhub/data`, and start it again. Do that only when that folder has no wallet yet.
+
+## Firewall
+
+```bash
+sudo ufw allow 8029 comment "Alby Hub"
+```
+
+Open `http://<the Pi's IP>:8029` on your own network and enter the setup code the script printed. Do not forward port 8029 on your router. Hub is not meant to sit on the public internet.
+
+## Update
+
+```bash
+cd ~/albyhub
+./update.sh
+```
+
+Unlock Hub again after the update. LND still unlocks with `lncli unlock`.
